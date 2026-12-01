@@ -363,7 +363,6 @@ resource "azurerm_network_interface_nat_rule_association" "ssh_db" {
   nat_rule_id           = azurerm_lb_nat_rule.ssh_db.id
 }
 
-
 // Disco de dados do MongoDB
 // O disco é criado UMA vez fora deste Terraform (no rg-pm04, junto com o state).
 data "azurerm_managed_disk" "mongo" {
