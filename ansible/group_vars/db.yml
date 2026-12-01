@@ -1,13 +1,12 @@
 ---
-# Variáveis da VM do banco (grupo "db").
 
-# MongoDB
 mongo_image: mongo
 mongo_tag: "7.0" 
 mongo_port: 27017
 
-# o banco só é acessível pela rede privada da Azure.
 mongo_bind_ip: "{{ ansible_default_ipv4.address }}"
 
-mongo_volume: todo-mongo-data
-db_config_dir: /opt/todo-db
+mongo_disk_size_gb: 4
+mongo_disk_label: mongodata 
+mongo_data_dir: /mnt/mongo-data  
+db_config_dir: /opt/todo-db  

@@ -1,6 +1,4 @@
 ---
-# - todo-mongodb: MongoDB com autenticação, dados em volume persistente
-#   e porta 27017 publicada SOMENTE no IP privado da VM (nunca em 0.0.0.0)
 
 - name: Validar que as senhas do banco foram informadas pela pipeline
   ansible.builtin.assert:
@@ -22,6 +20,40 @@
     dest: "{{ db_config_dir }}/initdb/mongo-init.js"
     mode: "0644"
 
+- name: Localizar o disco de dados do MongoDB pelo tamanho
+  ansible.builtin.shell: |
+    set -o pipefail
+    lsblk -dbno NAME,SIZE,TYPE | awk '$2 == {{ (mongo_disk_size_gb | int) * 1073741824 }} && $3 == "disk" {print "/dev/"$1; exit}'
+  args:
+    executable: /bin/bash
+  register: db_data_disk
+  changed_when: false
+  retries: 12
+  delay: 5
+  until: db_data_disk.stdout | length > 0
+
+- name: Formatar o disco de dados (somente se ainda não tiver sistema de arquivos)
+  community.general.filesystem:
+    fstype: ext4
+    dev: "{{ db_data_disk.stdout }}"
+    opts: "-L {{ mongo_disk_label }}"
+
+- name: Montar o disco de dados (e manter montado após reinício da VM)
+  ansible.posix.mount:
+    path: "{{ mongo_data_dir }}"
+    src: "LABEL={{ mongo_disk_label }}"
+    fstype: ext4
+    opts: defaults,nofail
+    state: mounted
+
+- name: Criar a pasta do banco dentro do disco de dados
+  ansible.builtin.file:
+    path: "{{ mongo_data_dir }}/db"
+    state: directory
+    owner: "999"
+    group: "999"
+    mode: "0750"
+
 - name: Criar/atualizar contêiner do MongoDB (todo-mongodb)
   community.docker.docker_container:
     name: todo-mongodb
@@ -29,9 +61,9 @@
     state: started
     restart_policy: always
     published_ports:
-      - "{{ mongo_bind_ip }}:{{ mongo_port }}:27017" 
+      - "{{ mongo_bind_ip }}:{{ mongo_port }}:27017"
     volumes:
-      - "{{ mongo_volume }}:/data/db" 
+      - "{{ mongo_data_dir }}/db:/data/db"               # dados no disco persistente
       - "{{ db_config_dir }}/initdb:/docker-entrypoint-initdb.d:ro"
     env:
       MONGO_INITDB_ROOT_USERNAME: "{{ mongo_root_user }}"

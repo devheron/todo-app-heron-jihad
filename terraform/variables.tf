@@ -71,3 +71,11 @@ variable "db_subnet_cidr" {
   type        = string
   default     = "10.0.2.0/24"
 }
+
+
+// Grupo onde fica o disco de dados do MongoDB (fora do ambiente, para sobreviver ao destroy)
+variable "data_resource_group" {
+  description = "Grupo de recursos que guarda o disco persistente do MongoDB"
+  type        = string
+  default     = "rg-pm04"
+}
